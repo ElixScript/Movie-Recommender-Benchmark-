@@ -1,106 +1,106 @@
-# 🎬 Movie Recommendation System
+# Sistem Rekomendasi Film
 
-> Boosting engagement on a streaming platform with personalized recommendations — an end-to-end data-science case study, from business framing through EDA, five modeling families, task-appropriate evaluation, and business translation.
+Proyek ini membandingkan beberapa pendekatan sistem rekomendasi menggunakan dataset MovieLens. Notebook mencakup pemeriksaan dan eksplorasi data, persiapan fitur, pemodelan, evaluasi, serta contoh rekomendasi untuk seorang pengguna.
 
-[![Python](https://img.shields.io/badge/Python-3.9%2B-blue)](https://www.python.org/)
-[![scikit-learn](https://img.shields.io/badge/scikit--learn-1.6-orange)](https://scikit-learn.org/)
-[![Dataset](https://img.shields.io/badge/data-MovieLens-informational)](https://grouplens.org/datasets/movielens/)
+## Dataset
 
----
+Dataset yang digunakan adalah [MovieLens `ml-latest-small`](https://grouplens.org/datasets/movielens/) dari GroupLens. Data yang digunakan dalam notebook terdiri dari:
 
-## 📌 The Problem
+- **100.836 rating** dari **610 pengguna** untuk **9.724 film** yang memiliki rating.
+- **9.742 film** dalam katalog, lengkap dengan judul dan genre.
+- **3.683 tag** yang diberikan pengguna.
 
-A subscription streaming service lives and dies by **engagement**. When users can't quickly find something worth watching, session length drops and churn rises. The current experience shows *everyone the same "Popular Now" row* — no personalization, and thousands of relevant niche titles stay invisible.
+Rating berada pada skala 0,5–5,0. Data interaksi mencakup tahun 1996–2018. Matriks pengguna dan film hanya terisi 1,70%, sehingga sebagian besar pasangan pengguna dan film tidak memiliki rating yang tercatat.
 
-**Goal:** build and rigorously evaluate a recommender that surfaces the *right* titles per user, to lift click-/watch-through on the recommendation shelf and, downstream, retention.
+Notebook membaca dataset dari `data/ml-latest-small/`. Jika folder tersebut belum tersedia, notebook akan mengunduh dan mengekstrak dataset secara otomatis.
 
-## 📚 Dataset
+## Alur analisis
 
-[**MovieLens `ml-latest-small`**](https://grouplens.org/datasets/movielens/) (GroupLens Research) — ~100,000 ratings from ~610 users on ~9,700 movies, plus genres and user tags. The notebook **downloads it automatically** on first run; no manual setup required.
+1. Memeriksa ukuran, nilai kosong, dan duplikasi data.
+2. Mengeksplorasi distribusi rating, aktivitas pengguna, popularitas film, genre, dan kepadatan matriks interaksi.
+3. Membuat fitur TF-IDF dari genre dan tag.
+4. Menyaring film dengan kurang dari 10 rating, lalu membagi rating setiap pengguna menjadi data latih dan data uji secara acak.
+5. Membangun dan mengevaluasi model, kemudian menampilkan contoh rekomendasi.
 
-## 🧠 Approach
+Setelah penyaringan, data pemodelan mencakup **610 pengguna**, **2.269 film**, dan **81.116 rating**. Data tersebut dibagi menjadi **64.889 rating latih** dan **16.227 rating uji**. Hasil evaluasi dan coverage berikut mengacu pada kelompok film yang lolos penyaringan.
 
-Five recommender families of increasing sophistication, each targeting a weakness of the last:
+## Model
 
-| # | Model | Idea |
-|---|-------|------|
-| 1 | **Popularity** (baseline) | IMDb-style Bayesian weighted rating — a strong, non-personalized benchmark |
-| 2 | **Content-based** | TF-IDF over genres + tags → user taste profiles; handles cold-start |
-| 3 | **Collaborative Filtering** | Item-based & user-based neighborhood models (cosine, top-K) |
-| 4 | **Matrix Factorization (SVD)** | Latent factors on **bias-adjusted residuals** (Koren regularization) |
-| 5 | **Hybrid** | Rank-blend of the complementary strengths |
+- **Popularity:** memberi skor berdasarkan rating tertimbang yang dihitung dari data latih.
+- **Content-based:** membentuk profil pengguna dari genre dan tag film, lalu menghitung kemiripan konten.
+- **Collaborative filtering:** menggunakan kemiripan antarfilm atau antarpengguna berdasarkan pola rating.
+- **SVD:** menerapkan faktorisasi pada selisih antara rating dan prediksi dasar yang memperhitungkan bias pengguna serta film.
+- **Hybrid:** menggabungkan skor user-based collaborative filtering, SVD, dan content-based dengan bobot masing-masing 0,50, 0,35, dan 0,15.
 
-Crucially, models are judged on **two distinct tasks** with the metrics that fit each:
-- **Rating prediction** → RMSE / MAE
-- **Top-*N* ranking** (what the user actually sees) → Precision@K, Recall@K, NDCG@K, and catalog coverage
+## Hasil evaluasi
 
-## 📊 Key Results
+### Prediksi rating
 
-**Rating prediction** — SVD wins:
+RMSE dan MAE mengukur kesalahan prediksi terhadap rating pada data uji. Nilai yang lebih kecil menunjukkan kesalahan yang lebih rendah.
 
-| Model | RMSE ↓ | MAE ↓ |
-|---|---|---|
-| **SVD (MF)** | **0.831** | **0.642** |
-| Baseline (bias) | 0.840 | 0.650 |
-| User-based CF | 0.869 | 0.661 |
-| Item-based CF | 0.885 | 0.661 |
+| Model | RMSE | MAE |
+|---|---:|---:|
+| SVD | **0,8314** | **0,6416** |
+| Baseline (bias) | 0,8404 | 0,6497 |
+| User-based CF | 0,8687 | 0,6614 |
+| Item-based CF | 0,8847 | 0,6606 |
 
-**Top-10 ranking** — neighborhood CF & the Hybrid win:
+SVD menghasilkan kesalahan prediksi rating terkecil dari model yang dibandingkan.
 
-| Model | Precision@10 ↑ | Recall@10 ↑ | NDCG@10 ↑ | Coverage ↑ |
-|---|---|---|---|---|
-| **User-based CF** | **0.153** | **0.142** | **0.208** | 0.130 |
-| Hybrid | 0.142 | 0.126 | 0.192 | 0.133 |
-| Item-based CF | 0.134 | 0.124 | 0.183 | **0.529** |
-| Popularity | 0.106 | 0.088 | 0.133 | 0.019 |
-| SVD (MF) | 0.097 | 0.080 | 0.127 | 0.078 |
-| Content-based | 0.014 | 0.011 | 0.017 | 0.491 |
+### Peringkat 10 rekomendasi
 
-### 💡 Headline insights
+Film pada data uji dengan rating minimal 4 dianggap relevan. Metrik peringkat dihitung untuk **603 pengguna** yang memiliki setidaknya satu film relevan pada data uji. Coverage menunjukkan proporsi film dalam katalog hasil penyaringan yang muncul dalam daftar rekomendasi.
 
-- **The best rating-predictor is *not* the best ranker.** SVD minimizes RMSE, but User-based CF produces the best-ranked lists. *Select the model on the metric that matches the product surface* — here, ranking.
-- **Personalization beats the status quo.** The best personalized rankers outrank the Popularity baseline on NDCG@10 — the business case for building this at all.
-- **Coverage is a business lever.** Popularity shows the same ~2% of the catalog to everyone; Item-based CF and Content-based reach ~50%+, exposing the profitable long tail. Content-based additionally handles **cold-start** items.
-- **Ship a Hybrid.** It lands near the top on ranking and its blend weights directly trade ranking for reach — the most tunable, production-friendly profile.
+| Model | Precision@10 | Recall@10 | NDCG@10 | Coverage |
+|---|---:|---:|---:|---:|
+| User-based CF | **0,1534** | **0,1424** | **0,2075** | 0,1296 |
+| Hybrid | 0,1415 | 0,1255 | 0,1920 | 0,1327 |
+| Item-based CF | 0,1340 | 0,1240 | 0,1826 | **0,5289** |
+| Popularity | 0,1136 | 0,0993 | 0,1447 | 0,0207 |
+| SVD | 0,0965 | 0,0804 | 0,1265 | 0,0780 |
+| Content-based | 0,0144 | 0,0113 | 0,0173 | 0,4910 |
 
-## 🚀 Quick Start
+User-based CF memperoleh NDCG@10 tertinggi, sementara Item-based CF menjangkau proporsi katalog terbesar. Hasil ini menunjukkan bahwa model dengan kesalahan prediksi rating terkecil belum tentu menghasilkan peringkat rekomendasi terbaik.
+
+## Menjalankan proyek
+
+Gunakan Python 3.10 atau lebih baru, lalu pasang dependensi dan buka notebook:
 
 ```bash
-# 1. Install dependencies
 pip install -r requirements.txt
-
-# 2. Launch the notebook (data downloads automatically on first run)
 jupyter lab movie_recommendation_system.ipynb
 ```
 
-Then **Run All** — the notebook executes top-to-bottom with no manual steps.
+Jalankan seluruh sel secara berurutan. Pengunduhan dataset pertama kali memerlukan koneksi internet.
 
-Get recommendations for any user directly:
+Setelah seluruh sel dijalankan, fungsi berikut dapat digunakan untuk menampilkan rekomendasi:
 
 ```python
 recommend(user_id=1, n=10, model="hybrid")
-# → ranked DataFrame of titles, genres, and relevance scores
 ```
 
-## 🗂️ Repository Structure
+Pilihan model adalah `popularity`, `content`, `itemcf`, `usercf`, `svd`, dan `hybrid`. ID pengguna harus ada dalam data pemodelan. Hasil mengecualikan film dalam riwayat **latih** pengguna; film yang berada dalam data uji masih dapat muncul. Skor digunakan untuk mengurutkan film dan skalanya dapat berbeda antarjenis model.
 
-```
+## Struktur proyek
+
+```text
 .
-├── movie_recommendation_system.ipynb   # main notebook (executed, with outputs)
-├── requirements.txt                    # pinned dependencies
+├── movie_recommendation_system.ipynb
+├── requirements.txt
 ├── README.md
 ├── .gitignore
-└── data/                               # MovieLens files (auto-downloaded, gitignored)
+└── data/
+    └── ml-latest-small/
 ```
 
-## 🔭 Limitations & Future Work
+Folder `data/` diabaikan oleh Git dan dapat dibuat melalui pengunduhan otomatis saat notebook dijalankan.
 
-Small offline dataset (~610 users); offline metrics are a proxy for real engagement, so the natural next step is an **online A/B test**. Roadmap: learning-to-rank (BPR/WARP), regularized MF via SGD/ALS, implicit-feedback modeling, neural/sequence models (two-tower, GRU4Rec, SASRec), and productionization with ANN retrieval (FAISS). See the notebook's final section for details.
+## Keterbatasan
 
-## 📄 Data Attribution
+Dataset ini berukuran kecil dan hasilnya merupakan evaluasi offline. Pembagian data dilakukan secara acak, sedangkan tag dan penyaringan film menggunakan seluruh dataset; hal ini dapat membuat hasil terlalu optimistis. Film tanpa rating dalam data uji juga diperlakukan sebagai tidak relevan saat menghitung metrik peringkat, meskipun preferensi pengguna terhadap film tersebut tidak diketahui.
 
-F. Maxwell Harper and Joseph A. Konstan. 2015. *The MovieLens Datasets: History and Context.* ACM Transactions on Interactive Intelligent Systems (TiiS). [DOI:10.1145/2827872](https://doi.org/10.1145/2827872)
+Pengembangan berikutnya dapat menggunakan pembagian berdasarkan waktu, membatasi fitur dan penyaringan pada informasi yang tersedia saat pelatihan, serta menguji rekomendasi bersama pengguna nyata.
 
----
+## Referensi dataset
 
-*Built as a data-science portfolio project. The pipeline is catalog-agnostic — the same techniques power **product**, music, and news recommendations.*
+F. Maxwell Harper dan Joseph A. Konstan. 2015. *The MovieLens Datasets: History and Context*. ACM Transactions on Interactive Intelligent Systems. [DOI: 10.1145/2827872](https://doi.org/10.1145/2827872).
